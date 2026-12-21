@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- gen2-ifarm ---
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+keys/
+*.pem
+.pytest_cache/

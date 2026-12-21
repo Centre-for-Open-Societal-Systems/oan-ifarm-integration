@@ -1,0 +1,45 @@
+# gen2-ifarm: the iFarm API on the Gen2 Farmer Registry. Joins the registry's docker network
+# (REGISTRY_NETWORK) so it reaches the Partner API and Master Data by service name.
+#   ./scripts/local_setup.sh      once: signing key, partner in Partner Management, .env
+#   docker compose up -d --build
+name: gen2-ifarm
+
+services:
+  # Not "postgres": the api is also on the registry network, which has its own postgres.
+  ifarm-postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ifarm
+      POSTGRES_PASSWORD: ifarm
+      POSTGRES_DB: ifarm
+    volumes:
+      - ifarm-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ifarm"]
+      interval: 5s
+      retries: 20
+
+  api:
+    image: gen2-ifarm:dev
+    build:
+      context: .
+      network: host  # this machine's docker bridge network can't reach PyPI reliably
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      IFARM_DATABASE_URL: postgresql+asyncpg://ifarm:ifarm@ifarm-postgres:5432/ifarm
+    depends_on:
+      ifarm-postgres:
+        condition: service_healthy
+    ports:
+      - "${IFARM_API_PORT:-8400}:8000"
+    networks: [default, registry]
+
+volumes:
+  ifarm-data:
+
+networks:
+  registry:
+    external: true
+    name: ${REGISTRY_NETWORK:-fr-ifarm_default}
